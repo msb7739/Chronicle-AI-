@@ -20,9 +20,9 @@ Chronicle is a research synthesis workbench designed to make AI-assisted literat
 
 ---
 
-## Repository Structure
+Repository Structure
 
-```text
+
 apps/web/                 Next.js + TypeScript research workbench UI
 services/api/             FastAPI backend, auth, evidence, and source services
 services/api/migrations/  Alembic database schema migrations
@@ -89,6 +89,7 @@ Scholarly & Metadata Sources: Integrates with Crossref REST API, OpenAlex, Seman
 Never place secret API keys in NEXT_PUBLIC_* variables or commit credentials to source control[cite: 4, 5].
 
 Main API Surface
+```text
 Auth & Workspaces: POST /api/v1/auth/register, POST /api/v1/auth/login, GET /api/v1/auth/me, POST /api/v1/projects, GET /api/v1/projects, PATCH /api/v1/projects/{project_id}, DELETE /api/v1/projects/{project_id}
 
 Research Runs: POST /api/v1/research/runs (execute=true), GET /api/v1/research/runs
