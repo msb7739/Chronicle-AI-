@@ -1,112 +1,118 @@
-# Chronicle
+# Chronicle  website : [ https://chronicle-research-web.vercel.app/ ]
 ### Temporal Evidence Intelligence for Scientific Research
 
-Chronicle is the working name for the VIIT B.Tech major project **Multi-Agent Research Assistant with Explainable Reasoning**. The current prototype focuses on source discovery, passage-level evidence records, provenance-aware relationships, human review, temporal source-event impact analysis and reproducible report history.
+Chronicle is a research synthesis workbench designed to make AI-assisted literature analysis inspectable, traceable, and verifiable. Rather than generating opaque summaries, it links every extracted claim and synthesis finding to exact source passages, models provenance relationships, and propagates the impact of post-publication corrections or retractions across saved research reports.
 
-> **Current status:** Deployed academic research prototype, not a scientific-truth verifier. It supports account-scoped workspaces, Crossref/OpenAlex/Semantic Scholar and public-web discovery adapters, uploaded-PDF ingestion and passage retrieval, four bounded research modes, optional model-assisted claims and synthesis, reviewable conclusion records, a provenance evidence graph, source-event impact/versioning, audit history, and Markdown/JSON/PDF Evidence Passport exports. Production deployments are registered READY; full live end-to-end acceptance and labelled benchmark efficacy remain in progress.
+> **Project Status:** Active research prototype (decision-support workbench, not an automated truth verifier). It supports private user workspaces, scholarly discovery across Crossref, OpenAlex, Semantic Scholar, and public-web leads, page-aware PDF ingestion and hybrid retrieval, four bounded research modes, optional model-assisted claim extraction and synthesis, reviewable conclusion records, an interactive provenance graph, source-event impact tracking and report versioning, audit trails, and Markdown/JSON/PDF **Evidence Passport** exports.
 
-## Core workflow
-1. Register/sign in to a private Chronicle account.
-2. Search Crossref/OpenAlex or upload a PDF.
-3. Submit a research question. The API executes a bounded, mode-specific plan, retrieves scholarly metadata and selected PDF passages, and creates a versioned Academic Discovery Snapshot. B–D evaluation runs can perform up to two recorded evidence-gap follow-up searches; A is a single-query baseline.
-4. With a backend-configured OpenAI-compatible model, Chronicle can create candidate claims linked to retrieved passage IDs and a structured synthesis draft. These are always marked as unreviewed/model-inferred.
-5. Inspect the stored graph, review claims, conclusions and relationships, check source status, and record corrections/retractions/conflicting findings. Model-derived conclusions and provenance edges begin in a review-required state; a human review decision is audit-logged.
-6. Chronicle traces recorded dependencies and flags affected claims/report versions for review, preserving actor, timestamp and before/after values in its audit trail.
-7. View report history, compare Markdown revisions, and export an Evidence Passport.
+---
 
-Retrieved abstracts are not full-text appraisal. A missing graph link or metadata signal is not proof a source or relationship does not exist. Source changes request review; they do not automatically establish that dependent conclusions are false.
+## Core Capabilities & Workflow
 
-## Repository structure
-```
-apps/web/                 Next.js + TypeScript workspace UI
-services/api/             FastAPI, auth, evidence and source services
-services/api/migrations/  Alembic schema migrations
-docs/                     Architecture and implementation-status notes
-infra/docker-compose.yml  Local PostgreSQL, API and web stack
-.github/workflows/        API, web and container CI
-```
+1. **Workspace & Run Planning:** Users sign in to create or manage owner-scoped research workspaces, submit questions with scope/time/source parameters, choose a research mode (*Quick*, *Deep*, *Academic*, or *Forensic*), and run bounded plans (including optional A–D evaluation arms for controlled single-pass vs. iterative and temporal comparisons)[cite: 4, 5].
+2. **Scholarly Discovery & PDF Ingestion:** Searches Crossref, OpenAlex, Semantic Scholar, and public-web discovery snippets, merges duplicate records, and ingests user-uploaded PDFs into page-referenced passages with bounded OCR fallback for low-text pages[cite: 4, 5].
+3. **Hybrid Passage Retrieval:** Combines scholarly abstract passages and selected uploaded PDF excerpts, ranking candidates via deterministic BM25 lexical retrieval with optional Hugging Face dense reranking and reciprocal-rank fusion (RRF).
+4. **Claims, Citation Verification & Contextual Comparison:** Extracts structured atomic claims anchored to validated passage IDs, verifies claim-to-passage support, compares study contexts (population, method/intervention, outcome) to surface contradictions or non-comparability, and maps `Source → Passage → Claim → Conclusion` relationships in a run-scoped graph[cite: 4, 5].
+5. **Human Review & Auditability:** Keeps model-inferred claims, relations, and conclusions in review-required states until inspected, logging reviewer decisions (`accept`, `reject`, `needs_review`) and state transitions with actor, timestamp, and before/after context[cite: 4, 5].
+6. **Temporal Impact & Report History:** Checks post-publication metadata signals and researcher-logged source events (corrections, retractions, expressions of concern, new versions, conflicting studies, metadata changes), traverses paper and claim dependencies to flag impacted items, creates new report versions while preserving prior snapshots, and exports reproducible **Evidence Passports** in Markdown, JSON, or PDF[cite: 4, 5].
 
-## Run locally with Docker
+*Note: Retrieved abstracts are not full-text appraisals, public-web results are attributed discovery snippets rather than verified full text, missing graph links or status checks do not prove the absence of a relationship or event, and source events trigger human review rather than automatically marking dependent claims false[cite: 4, 5].*
+
+---
+
+## Repository Structure
+
+```text
+apps/web/                 Next.js + TypeScript research workbench UI
+services/api/             FastAPI backend, auth, evidence, and source services
+services/api/migrations/  Alembic database schema migrations
+services/api/tests/       API, retrieval, temporal, and evaluation tests
+docs/                     Architecture, deployment, and evaluation documentation
+infra/docker-compose.yml  Local PostgreSQL, API, and web stack
+.github/workflows/        API, web, and container CI workflows
+
 Prerequisites: Docker Desktop / Docker Compose.
-
-```bash
-# Copy the root environment template and keep the defaults for local development only
+# Copy the root environment template (for local development only)
 cp .env.example .env
 docker compose -f infra/docker-compose.yml up --build
-```
+Workspace UI: http://localhost:3000
 
-Open the workspace at http://localhost:3000, API docs at http://localhost:8000/docs, and liveness endpoint at http://localhost:8000/api/v1/health and database-readiness endpoint at http://localhost:8000/api/v1/ready.
+API Docs (OpenAPI): http://localhost:8000/docs
 
-Local Docker Compose enables scheduled source-status checks by default (`ENABLE_SCHEDULED_MONITORING=true`). Direct API runs default to disabled and can opt in via `.env`. The scheduler is single-process; do not enable it on multiple replicas until a distributed worker/leader lock is implemented.
+Health & Readiness: http://localhost:8000/api/v1/health and http://localhost:8000/api/v1/ready
 
-Queued worker runs expose their last coarse execution checkpoint in the run response. Checkpoints improve operational visibility but are not restart tokens; a worker lease expiry fails the run for an explicit owner retry rather than replaying provider or model stages implicitly.
 
-The default JWT and database secrets are for local development only. For any shared/public environment, set a strong random `JWT_SECRET_KEY` of at least 32 characters, a strong database password, HTTPS, and appropriate CORS origins. Uploaded files are stored in a local container volume and are not served directly by the API.
 
-## Full Vercel deployment (frontend + API)
+Runtime & Security Notes:
 
-For hosting the Next.js frontend and FastAPI backend as two Vercel projects while keeping PostgreSQL on Neon, follow [docs/deployment-vercel.md](docs/deployment-vercel.md). It covers Vercel project settings, environment variables, an explicit database migration workflow, and current file-upload/runtime limits.
+Local Docker Compose enables single-process scheduled source-status checks by default (ENABLE_SCHEDULED_MONITORING=true). Direct API runs default to disabled and require a running server-side scheduler; avoid running multiple scheduler replicas without distributed locking.
 
-## Free-tier hosted demo
+Queued worker runs expose coarse execution checkpoints for operational visibility rather than restart tokens; expired worker leases fail for an explicit owner retry.
 
-A dedicated [Render Blueprint](render.yaml) is included for the API and Next.js frontend, with PostgreSQL hosted separately in Neon. Follow [docs/deployment-free-tier.md](docs/deployment-free-tier.md) to apply the Blueprint and configure the `DATABASE_URL` secret. The current hosted-demo design keeps the API worker scheduler off on free Render (free instances sleep); the optional hourly GitHub Actions workflow requires the repository Actions secret `CHRONICLE_DATABASE_URL`.
+Replace default JWT and database credentials (JWT_SECRET_KEY of at least 32 characters, strong database password, HTTPS, and strict CORS origins) before any shared or public deployment. Uploaded files are stored privately rather than served as public static files.
 
-Free-tier hosting is for a demonstrator, not production. Original uploaded PDFs are currently stored on the API filesystem and may be lost on restart/redeploy/spin-down even though extracted passages and other relational records persist in Neon.
+Deployment Guides
+Full Vercel Deployment (Frontend + API + Neon): Follow docs/deployment-vercel.md for Vercel project setup, environment variables, database migrations, and serverless upload/runtime limits.
 
-## Run the API directly
-```bash
+Free-Tier Hosted Demo (Render + Neon): Use render.yaml and follow docs/deployment-free-tier.md to configure DATABASE_URL. Scheduled API checks stay off on sleeping free Render instances (an optional hourly GitHub Actions workflow uses CHRONICLE_DATABASE_URL), and ephemeral API filesystems may drop original PDFs on restart/redeploy while extracted passages persist in Neon.
+
+Running the API Directly
 cd services/api
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-# Copy .env.example to .env and configure local DATABASE_URL
+
+# Copy .env.example to .env and configure DATABASE_URL
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
-```
 
-## Free model-assisted extraction and synthesis
 
-Chronicle can use Groq's free tier through its OpenAI-compatible API:
-- `LLM_API_KEY`: create a free key at https://console.groq.com/keys
-- `LLM_API_BASE=https://api.groq.com/openai/v1`
-- `LLM_MODEL=openai/gpt-oss-20b`
 
-No payment method or purchased credits are required for this configuration. The free plan has request/token limits, so Chronicle bounds prompts and response length. If the provider quota is reached, use retrieval-only workflows until it resets. Claims, synthesis, and citation assessments remain unverified drafts for human review.
+Model & External Provider Configuration
+Chronicle isolates external integrations behind adapters and supports any OpenAI-compatible chat endpoint for optional claim extraction, citation verification, contextual comparison, and synthesis[cite: 4, 5]:
 
-Google Gemini is another free-tier option: use a currently free-tier model ID, a Google AI Studio key, and `LLM_API_BASE=https://generativelanguage.googleapis.com/v1beta/openai/`. Google may use free-tier prompts and responses to improve its products, so do not send confidential material through that option.
+Groq (Free Tier): Create a key at Groq Console and configure:
 
-Legacy `OPENAI_API_KEY`, `OPENAI_API_BASE`, and `OPENAI_MODEL` variables remain supported. OpenAI API use is billed separately from ChatGPT. Never put model API keys in `NEXT_PUBLIC_*` variables or source control.
+LLM_API_KEY=<your_groq_key>
 
-## Main API surface
-- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
-- `POST /api/v1/projects`, `GET /api/v1/projects`
-- `PATCH /api/v1/projects/{project_id}`, `DELETE /api/v1/projects/{project_id}` (permanent deletion of the workspace's run-scoped records; reusable library papers are retained)
-- `POST /api/v1/research/runs` with `execute=true`, `GET /api/v1/research/runs`
-- `GET /api/v1/sources/search?q=...`, `POST /api/v1/sources/papers`
-- `POST /api/v1/documents/upload`, `GET /api/v1/documents/papers/{paper_id}/passages`
-- `POST /api/v1/evidence/claims`, `POST /api/v1/evidence/claims/{claim_id}/relations`
-- `PATCH /api/v1/evidence/relations/{relation_id}/review`
-- `GET /api/v1/evidence/runs/{run_id}/graph`, `GET /api/v1/evidence/runs/{run_id}/audit`
-- `GET /api/v1/evidence/runs/{run_id}/conclusions`, `PATCH /api/v1/evidence/conclusions/{conclusion_id}/review` (persisted report findings and human review)
-- `GET /api/v1/sources/papers/{paper_id}/status-check` (preview only)
-- `POST /api/v1/sources/papers/{paper_id}/events`, `GET /api/v1/sources/events`
-- `GET /api/v1/evidence/runs/{run_id}/reports`
-- `GET /api/v1/evidence/runs/{run_id}/passport?format=markdown|json|pdf` (includes versioned conclusions and their passage/claim provenance edges)
+LLM_API_BASE=https://api.groq.com/openai/v1
 
-## Tests
-```bash
+LLM_MODEL=openai/gpt-oss-20b
+
+Google Gemini (Free Tier): Use a Google AI Studio key and free-tier model ID with LLM_API_BASE=https://generativelanguage.googleapis.com/v1beta/openai/ (avoid sending confidential material through free-tier endpoints).
+
+OpenAI & Embeddings: Legacy OPENAI_API_KEY, OPENAI_API_BASE, and OPENAI_MODEL variables remain supported, while dense passage reranking can optionally use configured Hugging Face embedding credentials/model.
+
+Scholarly & Metadata Sources: Integrates with Crossref REST API, OpenAlex, Semantic Scholar, and public-web discovery leads[cite: 4, 5].
+
+Never place secret API keys in NEXT_PUBLIC_* variables or commit credentials to source control[cite: 4, 5].
+
+Main API Surface
+Auth & Workspaces: POST /api/v1/auth/register, POST /api/v1/auth/login, GET /api/v1/auth/me, POST /api/v1/projects, GET /api/v1/projects, PATCH /api/v1/projects/{project_id}, DELETE /api/v1/projects/{project_id}
+
+Research Runs: POST /api/v1/research/runs (execute=true), GET /api/v1/research/runs
+
+Sources & Documents: GET /api/v1/sources/search?q=..., POST /api/v1/sources/papers, POST /api/v1/documents/upload, GET /api/v1/documents/papers/{paper_id}/passages
+
+Claims, Graph & Review: POST /api/v1/evidence/claims, POST /api/v1/evidence/claims/{claim_id}/relations, PATCH /api/v1/evidence/relations/{relation_id}/review, GET /api/v1/evidence/runs/{run_id}/graph, GET /api/v1/evidence/runs/{run_id}/audit, GET /api/v1/evidence/runs/{run_id}/conclusions, PATCH /api/v1/evidence/conclusions/{conclusion_id}/review
+
+Temporal Events & Exports: GET /api/v1/sources/papers/{paper_id}/status-check, POST /api/v1/sources/papers/{paper_id}/events, GET /api/v1/sources/events, GET /api/v1/evidence/runs/{run_id}/reports, GET /api/v1/evidence/runs/{run_id}/passport?format=markdown|json|pdf
+
+
+Testing & Evaluation
 cd services/api
 pytest -q
-```
-GitHub Actions runs API tests, frontend typecheck/lint/production build and Docker Compose/image-build checks.
 
-## Current limitations
-- The default Vercel executor is inline/in-process; an optional PostgreSQL queue worker exists for separate Docker deployment, but a continuously running worker is not deployed on Vercel. In-process runs can be interrupted by a function/process restart.
-- External academic adapters primarily return metadata and abstracts; publisher full-text acquisition and systematic full-text appraisal are not implemented. Hybrid BM25 plus dense reranking is optional and requires Hugging Face configuration; dense passage vectors are not persistently indexed.
-- OCR is a bounded fallback, not a guarantee of accurate scanned-text extraction. A–D evaluation arms and a metrics harness exist, but labelled SciFact/SciFact-Open experiments, ALCE-style citation-quality evaluations, and the adjudicated temporal-update study have not yet produced reproducible results. Scheduled source monitoring and post-update reassessment remain bounded and human-led rather than a fully autonomous evidence-gap/temporal-agent loop.
-- Authentication uses short-lived signed bearer tokens held in browser session storage for this prototype. Production deployment needs a reviewed session/cookie design, rate limiting, abuse protection, secure secret management and operational monitoring.
-- Vercel PDF uploads are capped at 3 MB until direct-to-object-storage upload is implemented. Production originals use private S3-compatible storage when configured or the private PostgreSQL blob table otherwise. Application-level deletion removes source-derived conclusions and report text, but backup and third-party provider retention policies remain outside that deletion path.
-- Research outputs and hypothesis suggestions are aids for human review, not claims of verified scientific truth.
+GitHub Actions workflows in .github/workflows/ run API unit/integration tests, frontend typechecking/linting/production builds, and Docker Compose/image build checks. For benchmark design, A–D ablation arms, and reporting rules, see docs/evaluation-protocol.md.
 
-See [docs/implementation-status.md](docs/implementation-status.md) for the current implementation boundary, [docs/evaluation-protocol.md](docs/evaluation-protocol.md) for the reproducible benchmark protocol, and [docs/deployment-free-tier.md](docs/deployment-free-tier.md) for the free-tier deployment runbook.
+Limitations & Responsible Use
+Execution & Upload Caps: The default Vercel path runs inline and caps PDF uploads at 3 MB; a separate PostgreSQL queue worker is opt-in for Docker deployments. Original uploaded PDFs use private S3-compatible storage when configured or a private PostgreSQL blob table otherwise.
+
+Coverage & Retrieval: Academic APIs primarily return metadata and abstracts rather than full publisher text; dense reranking is optional with BM25 as fallback; OCR is a bounded fallback for scanned or low-text pages.
+
+Evaluation Status: Deterministic evaluation metrics, A–D arm configuration, and labelled JSONL scripts are present in the repository, while full benchmark results on external datasets remain subject to running frozen labelled splits under docs/evaluation-protocol.md[cite: 5].
+
+Decision Support Only: Chronicle assists literature exploration, provenance inspection, and temporal review—it does not establish scientific truth or replace expert peer review[cite: 4, 5].
+
+Additional documentation: docs/implementation-status.md, docs/evaluation-protocol.md, docs/deployment-vercel.md, and docs/deployment-free-tier.md[cite: 5].
